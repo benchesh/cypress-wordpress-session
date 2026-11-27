@@ -45,54 +45,47 @@ Cypress.Commands.add('wordpressSession', (username, password, {
     // Get the current JSON and update currentJsonCookies accordingly
     // When init is true, write these cookies to the browser
     const getCurrentJsonCookies = (init = false) => {
-        cy.exec(`echo stdout && [ -f ${cookiesFilepath} ] && echo "Cookie file found"`, { failOnNonZeroExit: false }).then((res) => {
-            if (!res.stdout.includes('stdout')) { // if stdout doesn't work, we'll need an alternative method to check the file exists
-                cy.writeFile(cookiesFilepath, '', { flag: 'a+' });// ensures cy.readFile won't crash
-            } else if (!res.stdout.includes('Cookie file found')) {
-                if (init) cwsLog('WordPress cookie file not found...');
+        // cy.exec() was removed in Cypress 16, so ensure the file exists (an empty file is treated as "not found") rather than checking via the shell
+        cy.writeFile(cookiesFilepath, '', { flag: 'a+' }); // ensures cy.readFile won't crash
+
+        cy.readFile(
+            cookiesFilepath,
+            null, // read the file as a buffer, otherwise it will run parse it as if it were JSON, which will cause a crash if it's empty
+        ).then((file) => {
+            if (!file.length) { // file is empty; act as if it doesn't exist!
+                if (init) cwsLog(`WordPress cookie file not found ("${cookiesFilepath}")...`);
+                return;
+            }
+
+            const thisJson = JSON.parse(file);
+
+            if (pkgVersion !== thisJson.pkgVersion) {
+                if (init) cwsLog(`WordPress cookie file found at "${cookiesFilepath}", but it's for a different version of ${pkgName}, so will be discarded!`);
 
                 return;
             }
 
-            cy.readFile(
-                cookiesFilepath,
-                null, // read the file as a buffer, otherwise it will run parse it as if it were JSON, which will cause a crash if it's empty
-            ).then((file) => {
-                if (!file.length) { // file is empty; act as if it doesn't exist!
-                    if (init) cwsLog(`WordPress cookie file not found ("${cookiesFilepath}")...`);
-                    return;
-                }
+            fullJson = thisJson;
+            cookiesFilepathExists = true;
 
-                const thisJson = JSON.parse(file);
+            if (init) cwsLog('WordPress cookie file found!');
 
-                if (pkgVersion !== thisJson.pkgVersion) {
-                    if (init) cwsLog(`WordPress cookie file found at "${cookiesFilepath}", but it's for a different version of ${pkgName}, so will be discarded!`);
+            if (!fullJson.users || !fullJson.users[username]) {
+                if (init) cwsLog(`No session found for user ${username}`);
+                return;
+            }
 
-                    return;
-                }
+            currentJsonCookies = fullJson.users[username];
 
-                fullJson = thisJson;
-                cookiesFilepathExists = true;
+            if (!init) return;
 
-                if (init) cwsLog('WordPress cookie file found!');
+            currentJsonCookies.forEach((cookie) => {
+                const {
+                    name, value, domain, httpOnly, path, secure
+                } = cookie;
 
-                if (!fullJson.users || !fullJson.users[username]) {
-                    if (init) cwsLog(`No session found for user ${username}`);
-                    return;
-                }
-
-                currentJsonCookies = fullJson.users[username];
-
-                if (!init) return;
-
-                currentJsonCookies.forEach((cookie) => {
-                    const {
-                        name, value, domain, httpOnly, path, secure
-                    } = cookie;
-
-                    cy.setCookie(name, value, {
-                        domain, httpOnly, path, secure
-                    });
+                cy.setCookie(name, value, {
+                    domain, httpOnly, path, secure
                 });
             });
         });

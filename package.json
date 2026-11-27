@@ -1,12 +1,12 @@
 {
   "name": "cypress-wordpress-session",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Restore a WordPress session in Cypress by automatically saving WordPress login cookies",
   "main": "index.js",
   "type": "commonjs",
   "scripts": {
     "lint": "eslint .",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "vitest run"
   },
   "author": "Ben Cheshire",
   "peerDependencies": {
@@ -21,7 +21,8 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.8.0",
     "eslint-plugin-cypress": "^7.0.0",
-    "globals": "^17.9.0"
+    "globals": "^17.9.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "otpauth": "^9.5.1"
